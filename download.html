@@ -29,6 +29,43 @@
     .download-interface > .columns > .column {
       min-width: 0;
     }
+
+    #accident-dataset {
+      margin: 3rem 0 2rem;
+    }
+
+    #accident-dataset,
+    .accident-case { scroll-margin-top: 1rem; }
+
+    .accident-case-option strong {
+      display: block;
+      color: inherit;
+      font-size: 1.05rem;
+    }
+
+    .accident-case-option small {
+      display: block;
+      margin-top: 0.15rem;
+      font-size: 0.875rem;
+    }
+
+    .accident-case.result-box:not([hidden]) { display: block; }
+
+    .accident-download {
+      display: block;
+      text-align: center;
+    }
+
+    .accident-download[aria-disabled="true"] { cursor: default; }
+
+    .accident-case-files dl > div {
+      display: grid;
+      grid-template-columns: minmax(0, 10rem) minmax(0, 1fr);
+      gap: 0.25rem 1rem;
+      padding-top: 0.5rem;
+    }
+
+    .accident-archive-name { overflow-wrap: anywhere; }
     
     .panel-header {
       background-color: #094aed;
@@ -103,7 +140,7 @@
       color: #000;
     }
 
-    .selector-btn.is-date.active, .selector-btn.is-time.active {
+    .selector-btn.is-date.active, .selector-btn.is-time.active, .accident-case-option.active {
       background-color: #7abaff; /* Blueish */
       color: #000;
     }
@@ -152,8 +189,9 @@
       margin-top: 1rem;
     }
     
-    .info-btn:hover {
+    .info-btn:hover:not([aria-disabled="true"]) {
       background-color: #d43e3e;
+      color: white;
     }
 
     .map-container {
@@ -456,6 +494,8 @@
 	    }
 
 	    @media screen and (max-width: 768px) {
+          .accident-case-files dl > div { grid-template-columns: minmax(0, 1fr); }
+
 	      .control-panel-row,
 	      .location-split-container {
 	        flex-direction: column;
@@ -734,10 +774,65 @@
         </div>
       </div>
 
+      <!-- Accident Dataset -->
+      <section id="accident-dataset" aria-labelledby="accident-title">
+        <h3 class="dataset-title" id="accident-title">Accident Dataset</h3>
+
+        <div class="box download-interface">
+          <div class="columns">
+            <div class="column is-two-thirds">
+              <div class="panel-header" id="accident-preview-label">Reference Map</div>
+              <div class="map-container">
+                <img id="accident-preview" src="static/images/experiment2.png" alt="Hurong Expressway road network" width="1816" height="1117" loading="lazy">
+              </div>
+            </div>
+
+            <div class="column">
+              <div class="panel-header" id="accident-case-label">Case</div>
+              <div class="time-grid-container mt-2" id="accident-case-options" role="group" aria-labelledby="accident-case-label"></div>
+              <a class="info-btn accident-download" id="accident-zenodo-link" role="link" aria-disabled="true" aria-describedby="accident-zenodo-status" target="_blank" rel="noopener noreferrer">DOWNLOAD</a>
+              <p class="is-size-7 mt-1 has-text-centered" id="accident-zenodo-status">Zenodo release link pending.</p>
+            </div>
+          </div>
+
+          <p>Select a case to see which ZIP files to download from the Zenodo record. All times are in Beijing time (UTC+8).</p>
+          <div id="accident-cases"></div>
+          <p class="mt-4">Each video ZIP includes an English README with the approximate playback position and instructions for aligning the clip with the trajectory data.</p>
+        </div>
+
+        <template id="accident-case-template">
+          <article class="accident-case result-box" hidden>
+            <h4 class="title is-6 mb-2"><span data-field="title"></span> <small data-field="id"></small></h4>
+            <p class="mb-3"><span data-field="incident"></span> · <span data-field="displayTime"></span></p>
+            <div class="accident-case-files">
+              <h5 class="has-text-weight-semibold">ZIP files on Zenodo</h5>
+              <dl>
+                <div>
+                  <dt>Trajectory data</dt>
+                  <dd class="accident-archive-name" data-field="trajectoryName"></dd>
+                </div>
+                <div>
+                  <dt>Original video</dt>
+                  <dd class="accident-archive-name" data-field="videoName"></dd>
+                </div>
+              </dl>
+            </div>
+          </article>
+        </template>
+      </section>
+
 	      <!-- News Section -->
 	      <h3 class="dataset-title" style="margin-top: 3rem;">News</h3>
 	      <div class="box" id="news-section">
         <div class="news-timeline">
+          <div class="news-item">
+            <div class="news-date">December 4, 2026</div>
+            <div class="news-content">
+              <p style="margin: 0 0 0.4rem 0;">
+                The <a href="#accident-dataset">Accident Dataset</a> is now available for download. It includes four crash cases from the Hurong Expressway and Yingtian Freeway, each with processed vehicle trajectories and the original UAV video clip.
+              </p>
+            </div>
+          </div>
           <div class="news-item">
             <div class="news-date">November 2, 2026</div>
             <div class="news-content">
@@ -805,6 +900,7 @@
 	              <li><a href="#interface-yingtian">Yingtian Dataset</a></li>
 	              <li><a href="#interface-singlelane">Single-Lane Dataset</a></li>
 	              <li><a href="#interface-workzone">Work-Zone Dataset</a></li>
+	              <li><a href="#accident-dataset">Accident Dataset</a></li>
 	              <li><a href="#news-section">News</a></li>
 	              <li><a href="#request-access">Request Access</a></li>
 	            </ul>
@@ -1437,6 +1533,7 @@
         initInterface('yingtian');
         initInterface('singlelane');
         initInterface('workzone');
+        initAccidentInterface();
 
         const sidebarCol = document.getElementById('sidebar-col');
         const closeBtn = document.getElementById('btn-close-sidebar');
@@ -1454,7 +1551,7 @@
             });
         }
 
-        const sections = document.querySelectorAll('.download-interface[id], #news-section, #request-access');
+        const sections = document.querySelectorAll('.download-interface[id], #accident-dataset, #news-section, #request-access');
         const navLinks = document.querySelectorAll('#sidebar-col .menu-list a[href^="#"]');
 
         window.addEventListener('scroll', () => {
@@ -1477,6 +1574,125 @@
 
     function datasetHasLocations(dataset) {
         return CONFIG[dataset]?.dates?.some(dateItem => !!dateItem.locations);
+    }
+
+    function initAccidentInterface() {
+        const zenodoRecordUrl = 'https://doi.org/10.5281/zenodo.24744607';
+        const cases = [
+            {
+                id: 'ACC-01',
+                title: 'Hurong C2',
+                preview: { file: 'ACC-01-Hurong-C2.png', width: 512, height: 288 },
+                incident: 'Rear-end collision',
+                displayTime: '2022-06-16 07:09:58',
+                archivePrefix: 'Hurong_20220616_C2_F1'
+            },
+            {
+                id: 'ACC-02',
+                title: 'Hurong D1',
+                preview: { file: 'ACC-02-Hurong-D1-00m08s-review.png', width: 1088, height: 352 },
+                incident: 'Incident already visible at clip start',
+                displayTime: '2022-06-16, approx. 07:25',
+                archivePrefix: 'Hurong_20220616_D1_F2'
+            },
+            {
+                id: 'ACC-03',
+                title: 'Yingtian Jul 8',
+                preview: { file: 'ACC-03-Yingtian-Jul-8.png', width: 512, height: 288 },
+                incident: 'Sideswipe collision',
+                displayTime: '2022-07-08 07:18:34',
+                archivePrefix: 'Yingtian_20220708_Y1Y2_F1_B'
+            },
+            {
+                id: 'ACC-04',
+                title: 'Yingtian Jul 11',
+                preview: { file: 'ACC-04-Yingtian-Jul-11.png', width: 512, height: 288 },
+                incident: 'Sideswipe collision',
+                displayTime: '2022-07-11 07:18:25',
+                archivePrefix: 'Yingtian_20220711_Y1Y2_F1_B'
+            }
+        ];
+
+        if (zenodoRecordUrl) {
+            const link = document.getElementById('accident-zenodo-link');
+            link.href = zenodoRecordUrl;
+            link.removeAttribute('aria-disabled');
+            link.removeAttribute('aria-describedby');
+            document.getElementById('accident-zenodo-status').hidden = true;
+        }
+
+        const list = document.getElementById('accident-cases');
+        const options = document.getElementById('accident-case-options');
+        const previewImage = document.getElementById('accident-preview');
+        const previewLabel = document.getElementById('accident-preview-label');
+        const template = document.getElementById('accident-case-template');
+        const casePanels = new Map();
+        for (const accidentCase of cases) {
+            const id = accidentCase.id.toLowerCase();
+            const details = template.content.firstElementChild.cloneNode(true);
+            details.id = id;
+            const fields = {
+                ...accidentCase,
+                trajectoryName: `${accidentCase.archivePrefix}_data.zip`,
+                videoName: `${accidentCase.archivePrefix}_raw_video.zip`
+            };
+            for (const field of details.querySelectorAll('[data-field]')) {
+                field.textContent = fields[field.dataset.field];
+            }
+            list.appendChild(details);
+
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'selector-btn accident-case-option';
+            button.setAttribute('aria-pressed', 'false');
+            button.setAttribute('aria-controls', id);
+            const caseNumber = document.createElement('strong');
+            caseNumber.textContent = accidentCase.id;
+            const title = document.createElement('small');
+            title.textContent = accidentCase.title;
+            button.append(caseNumber, title);
+            button.addEventListener('click', () => selectCase(id));
+            options.appendChild(button);
+            casePanels.set(id, { button, details, accidentCase });
+        }
+
+        function selectCase(id) {
+            for (const [caseId, { button, details }] of casePanels) {
+                const selected = caseId === id;
+                button.classList.toggle('active', selected);
+                button.setAttribute('aria-pressed', String(selected));
+                details.hidden = !selected;
+            }
+            const { accidentCase } = casePanels.get(id);
+            const { file, width, height } = accidentCase.preview;
+            previewLabel.textContent = 'Case Preview';
+            previewImage.alt = `UAV preview of ${accidentCase.title} (${accidentCase.id})`;
+            previewImage.width = width;
+            previewImage.height = height;
+            previewImage.src = `static/images/accident/${file}`;
+        }
+
+        function openLinkedCase() {
+            const id = location.hash.slice(1);
+            const linkedCase = casePanels.get(id);
+            if (!linkedCase) return;
+
+            selectCase(id);
+            linkedCase.details.scrollIntoView({ behavior: 'instant', block: 'start' });
+            return linkedCase.details;
+        }
+
+        const initialCase = openLinkedCase();
+        if (initialCase) {
+            // Maps above the list can change its position during page load.
+            window.addEventListener('load', async () => {
+                await document.fonts.ready;
+                requestAnimationFrame(() => {
+                    if (location.hash === `#${initialCase.id}` && !initialCase.hidden) openLinkedCase();
+                });
+            }, { once: true });
+        }
+        window.addEventListener('hashchange', openLinkedCase);
     }
 
     const WORKZONE_DEFAULT_IMAGE = 'static/images/workzone/first_frame_20220515_G36_A1_N_F3_1.jpg';

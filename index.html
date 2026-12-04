@@ -208,23 +208,42 @@
     .home-news-ticker-viewport {
       flex: 1;
       min-width: 0;
-      overflow: hidden;
+      overflow: clip;
       display: flex;
       align-items: center;
     }
 
     .home-news-ticker-track {
       display: inline-flex;
+      flex: none;
       align-items: center;
-      gap: 3.5rem;
-      width: max-content;
       white-space: nowrap;
       will-change: transform;
       animation: home-news-ticker-scroll var(--ticker-duration, 32s) linear infinite;
     }
 
+    .home-news-ticker-group {
+      display: flex;
+      flex: none;
+      align-items: center;
+      gap: 3.5rem;
+      padding-inline-end: 8rem;
+    }
+
     .home-news-ticker:hover .home-news-ticker-track {
       animation-play-state: paused;
+    }
+
+    .home-news-ticker-viewport:has(.home-news-ticker-item:focus-visible) {
+      overflow-x: auto;
+    }
+
+    .home-news-ticker-viewport:has(.home-news-ticker-item:focus-visible) .home-news-ticker-track {
+      animation: none;
+    }
+
+    .home-news-ticker-viewport:has(.home-news-ticker-item:focus-visible) .home-news-ticker-group[aria-hidden="true"] {
+      display: none;
     }
 
     .home-news-ticker-item {
@@ -241,6 +260,11 @@
       color: #fff;
     }
 
+    .home-news-ticker-item:focus-visible {
+      outline: 2px solid #7dd3fc;
+      outline-offset: -2px;
+    }
+
     .home-news-ticker-date {
       color: #7dd3fc;
       font-weight: 700;
@@ -254,14 +278,9 @@
       font-weight: 500;
     }
 
-    .home-news-ticker-sep {
-      color: #38bdf8;
-      font-size: 0.7rem;
-    }
-
     @keyframes home-news-ticker-scroll {
       from { transform: translateX(0); }
-      to { transform: translateX(calc(-1 * var(--ticker-distance, 50%))); }
+      to { transform: translateX(calc(-1 * var(--ticker-distance, 0px))); }
     }
 
     @media (prefers-reduced-motion: reduce) {
@@ -272,23 +291,14 @@
       .home-news-ticker-track {
         animation: none;
         transform: none;
+      }
+
+      .home-news-ticker-group {
         gap: 2rem;
         padding: 0 1rem;
       }
 
-      .home-news-ticker-item {
-        flex-shrink: 0;
-        max-width: 100%;
-        overflow: hidden;
-      }
-
-      .home-news-ticker-text {
-        overflow: hidden;
-        text-overflow: ellipsis;
-      }
-
-      .home-news-ticker-item[aria-hidden="true"],
-      .home-news-ticker-sep {
+      .home-news-ticker-group[aria-hidden="true"] {
         display: none;
       }
     }
@@ -361,14 +371,20 @@
     </a>
     <div class="home-news-ticker-viewport">
       <div class="home-news-ticker-track">
-        <a class="home-news-ticker-item" href="download.html#news-section">
-          <span class="home-news-ticker-date">Nov 2, 2026</span>
-          <span class="home-news-ticker-text">The complete Yingtian Dataset is now available for download</span>
-        </a>
-        <a class="home-news-ticker-item" href="download.html#news-section">
-          <span class="home-news-ticker-date">Sep 19, 2026</span>
-          <span class="home-news-ticker-text">The complete Work-Zone Dataset is now available for download</span>
-        </a>
+        <div class="home-news-ticker-group">
+          <a class="home-news-ticker-item" href="download.html#accident-dataset">
+            <span class="home-news-ticker-date">Dec 4, 2026</span>
+            <span class="home-news-ticker-text">The Accident Dataset is now available for download</span>
+          </a>
+          <a class="home-news-ticker-item" href="download.html#news-section">
+            <span class="home-news-ticker-date">Nov 2, 2026</span>
+            <span class="home-news-ticker-text">The complete Yingtian Dataset is now available for download</span>
+          </a>
+          <a class="home-news-ticker-item" href="download.html#news-section">
+            <span class="home-news-ticker-date">Sep 19, 2026</span>
+            <span class="home-news-ticker-text">The complete Work-Zone Dataset is now available for download</span>
+          </a>
+        </div>
       </div>
     </div>
   </div>
@@ -607,37 +623,37 @@
         function initHomeNewsTicker() {
             const newsTrack = document.querySelector('.home-news-ticker-track');
             const newsViewport = document.querySelector('.home-news-ticker-viewport');
-            const originalItem = newsTrack?.querySelector('.home-news-ticker-item');
-            if (!newsTrack || !newsViewport || !originalItem) return;
-            if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+            const originalGroup = newsTrack?.firstElementChild;
+            if (!newsViewport || !originalGroup?.childElementCount) return;
 
-            newsTrack.querySelectorAll('[data-ticker-clone]').forEach(node => node.remove());
-            const originalItems = [...newsTrack.querySelectorAll('.home-news-ticker-item')];
+            const copies = [];
+            function fitNewsTicker() {
+                const groupWidth = originalGroup.getBoundingClientRect().width;
+                const viewportWidth = newsViewport.getBoundingClientRect().width;
+                if (!groupWidth || !viewportWidth) return;
 
-            const separator = document.createElement('span');
-            separator.className = 'home-news-ticker-sep';
-            separator.setAttribute('aria-hidden', 'true');
-            separator.setAttribute('data-ticker-clone', 'true');
-            separator.textContent = '◆';
+                // Keep a full viewport of repeats after the first group scrolls out.
+                const requiredCopies = Math.ceil(viewportWidth / groupWidth);
+                while (copies.length < requiredCopies) {
+                    const copy = originalGroup.cloneNode(true);
+                    copy.setAttribute('aria-hidden', 'true');
+                    copy.querySelectorAll('a').forEach(link => { link.tabIndex = -1; });
+                    newsTrack.appendChild(copy);
+                    copies.push(copy);
+                }
+                while (copies.length > requiredCopies) copies.pop().remove();
 
-            const clones = originalItems.map(item => {
-                const clone = item.cloneNode(true);
-                clone.setAttribute('aria-hidden', 'true');
-                clone.setAttribute('data-ticker-clone', 'true');
-                clone.tabIndex = -1;
-                return clone;
-            });
+                newsTrack.style.setProperty('--ticker-distance', `${groupWidth}px`);
+                newsTrack.style.setProperty('--ticker-duration', `${Math.max(18, groupWidth / 70)}s`);
+            }
 
-            newsTrack.append(separator, ...clones);
-            newsTrack.style.paddingLeft = `${newsViewport.clientWidth}px`;
-
-            const loopDistance = clones[0].offsetLeft - originalItem.offsetLeft;
-            newsTrack.style.setProperty('--ticker-distance', `${loopDistance}px`);
-            newsTrack.style.setProperty('--ticker-duration', `${Math.max(18, loopDistance / 70)}s`);
+            fitNewsTicker();
+            const observer = new ResizeObserver(fitNewsTicker);
+            observer.observe(newsViewport);
+            observer.observe(originalGroup);
         }
 
         initHomeNewsTicker();
-        window.addEventListener('resize', initHomeNewsTicker);
 
         // --- Sidebar Toggle Logic ---
         const sidebarCol = document.getElementById('sidebar-col');
